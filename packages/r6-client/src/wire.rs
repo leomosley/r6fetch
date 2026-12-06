@@ -29,12 +29,13 @@ pub(crate) struct ProfileWire {
     pub(crate) user_id: String,
     pub(crate) username: String,
     pub(crate) platform: String,
-    pub(crate) max_rank_season: String,
     pub(crate) level: f64,
     pub(crate) ranked_season_records: BTreeMap<String, Record<RankRecordWire>>,
     pub(crate) season_mode_records: BTreeMap<String, Record<ModeRecordsWire>>,
     #[serde(default)]
     pub(crate) legend_season_records: Record<BTreeMap<String, Record<LegendsRecordWire>>>,
+    #[serde(default)]
+    pub(crate) max_rank_season: Loose<String>,
     #[serde(default)]
     pub(crate) hs: Loose<f64>,
     #[serde(default)]

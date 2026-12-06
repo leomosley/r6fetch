@@ -136,7 +136,6 @@ pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
         &profile.user_id,
         &profile.username,
         &profile.platform,
-        &profile.max_rank_season,
     ];
     if !required.iter().all(|value| non_blank(value)) {
         return Err(missing_fields());
@@ -165,7 +164,10 @@ pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
         level,
         hs: non_negative_number(profile.hs.value()).filter(|number| *number <= 100.0),
         leaderboard_position: positive_integer(profile.leaderboard_position.value()),
-        max_rank_season: profile.max_rank_season,
+        max_rank_season: profile
+            .max_rank_season
+            .value()
+            .filter(|season| non_blank(season)),
         ranked_season_records,
         legend_season_records,
         season_mode_records,
@@ -217,8 +219,9 @@ pub fn normalise_profile(
     let current_rank = rank(current_record, false)?;
     let peak_rank_season = rank(current_record, true)?;
     let peak_rank_all_time = match response
-        .ranked_season_records
-        .get(&response.max_rank_season)
+        .max_rank_season
+        .as_ref()
+        .and_then(|season| response.ranked_season_records.get(season))
     {
         Some(record) => rank(Some(record), true)?,
         None => peak_rank_season.clone(),

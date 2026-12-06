@@ -97,6 +97,14 @@ mod tests {
         }
 
         #[test]
+        fn accepts_profile_without_ranked_history() {
+            let mut value = minimal_profile();
+            value["max_rank_season"] = Value::Null;
+            let parsed = parse_profile_response(&bytes(&value)).unwrap();
+            assert_eq!(parsed.max_rank_season, None);
+        }
+
+        #[test]
         fn skips_malformed_mode_records_without_failing() {
             let mut value = minimal_profile();
             value["season_mode_records"] = json!({"Y10S1": [], "Y10S2": {"ranked": 7}});
