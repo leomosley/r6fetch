@@ -66,9 +66,6 @@ fn sanitize_profile(mut profile: PlayerProfile) -> PlayerProfile {
     profile.current_rank.name = sanitize_terminal_text(&profile.current_rank.name);
     profile.peak_rank_season.name = sanitize_terminal_text(&profile.peak_rank_season.name);
     profile.peak_rank_all_time.name = sanitize_terminal_text(&profile.peak_rank_all_time.name);
-    profile.top_operator = profile
-        .top_operator
-        .map(|value| sanitize_terminal_text(&value));
     profile
 }
 
@@ -251,7 +248,6 @@ pub fn test_route(rank: &str, tier: &str) -> Result<Response> {
         wins: 500.0,
         losses: 460.0,
         headshot_percent: Some(48.5),
-        top_operator: Some("Sledge".into()),
     };
     text_response(render(&profile), 200)
 }

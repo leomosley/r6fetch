@@ -1,13 +1,10 @@
 use std::collections::BTreeMap;
 
-use crate::lenient::{Loose, Record};
+use crate::lenient::Loose;
 use crate::ranks::round_js;
-use crate::types::{
-    LegendsInfo, OperatorStats, SeasonLegendsRecord, SeasonModeRecord, SeasonRankRecord,
-};
+use crate::types::{LegendsInfo, SeasonLegendsRecord, SeasonModeRecord, SeasonRankRecord};
 use crate::wire::{
-    ConfigWire, LegendsRecordWire, ModeRecordWire, ModeRecordsWire, OperatorWire, ProfileWire,
-    RankRecordWire,
+    ConfigWire, LegendsRecordWire, ModeRecordWire, ModeRecordsWire, ProfileWire, RankRecordWire,
 };
 use crate::{Platform, PlayerProfile, ProfileResponse, R6Error, RankInfo, slug_to_rank_info};
 
@@ -112,21 +109,6 @@ fn parse_mode_records(modes: ModeRecordsWire) -> BTreeMap<String, SeasonModeReco
         .collect()
 }
 
-fn parse_operators(operators: Loose<Vec<Record<OperatorWire>>>) -> Vec<OperatorStats> {
-    operators
-        .value()
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            let record = entry.value()?;
-            Some(OperatorStats {
-                operator: record.operator.value()?,
-                rounds_played: non_negative_integer(record.rounds_played.value()).unwrap_or(0.0),
-            })
-        })
-        .collect()
-}
-
 pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
     let missing_fields = || R6Error::Decode("Profile response is missing required fields".into());
     let profile: ProfileWire = serde_json::from_slice(body)
@@ -158,7 +140,6 @@ pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
         .flatten()
         .filter_map(|(season, record)| Some((season, parse_legends_record(record.value()?)?)))
         .collect();
-    let top_operators = profile.top_operators.value().unwrap_or_default();
     Ok(ProfileResponse {
         username: profile.username,
         level,
@@ -171,8 +152,6 @@ pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
         ranked_season_records,
         legend_season_records,
         season_mode_records,
-        attackers: parse_operators(top_operators.attacker),
-        defenders: parse_operators(top_operators.defender),
     })
 }
 
@@ -201,14 +180,6 @@ fn rank(record: Option<&SeasonRankRecord>, peak: bool) -> Result<RankInfo, R6Err
     )
 }
 
-fn capitalize_first_utf16(value: &str) -> String {
-    let mut characters = value.chars();
-    let Some(first) = characters.next() else {
-        return String::new();
-    };
-    first.to_uppercase().collect::<String>() + characters.as_str()
-}
-
 pub fn normalise_profile(
     platform: Platform,
     response: &ProfileResponse,
@@ -234,16 +205,6 @@ pub fn normalise_profile(
     let deaths = stats.map_or(0.0, |value| value.deaths);
     let wins = stats.map_or(0.0, |value| value.wins);
     let losses = stats.map_or(0.0, |value| value.losses);
-    let mut operators: Vec<&OperatorStats> = response
-        .attackers
-        .iter()
-        .chain(&response.defenders)
-        .collect();
-    operators.sort_by(|left, right| right.rounds_played.total_cmp(&left.rounds_played));
-    let top_operator = operators
-        .first()
-        .filter(|operator| !operator.operator.is_empty())
-        .map(|operator| capitalize_first_utf16(&operator.operator));
     Ok(PlayerProfile {
         username: response.username.clone(),
         platform,
@@ -275,6 +236,5 @@ pub fn normalise_profile(
         wins,
         losses,
         headshot_percent: response.hs,
-        top_operator,
     })
 }

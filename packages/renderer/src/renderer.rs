@@ -164,9 +164,6 @@ pub fn build_stat_lines(profile: &PlayerProfile) -> Vec<String> {
             format!("{}%", fixed_js(safe(headshot).min(100.0), 1)),
         ));
     }
-    if let Some(operator) = &profile.top_operator {
-        lines.push(Line::Stat("Top Operator", truncate_text(operator, 20)));
-    }
     let max_width = lines
         .iter()
         .map(|line| match line {
