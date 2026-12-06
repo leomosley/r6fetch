@@ -6,7 +6,6 @@ use r6_client::{
     ConfigResponse, Platform, PlayerProfile, R6Error, normalise_profile, parse_config_response,
     parse_profile_response,
 };
-use serde_json::Value;
 use std::time::Duration;
 use worker::{AbortController, Date, Delay, Fetch, Headers, Method, Request, RequestInit};
 
@@ -107,10 +106,10 @@ fn config(api_key: String) -> ConfigFuture {
                         .into(),
                 ));
             }
-            let value: Value = response.json().await.map_err(|error| {
+            let body = response.bytes().await.map_err(|error| {
                 R6Error::Api(format!("Failed to fetch or decode API config: {error}"))
             })?;
-            parse_config_response(&value).map(Rc::new)
+            parse_config_response(&body).map(Rc::new)
         }
         .await;
         STATE.with_borrow_mut(|state| {
@@ -172,11 +171,11 @@ pub async fn profile(
         ));
     }
     let config = config_future.await.map_err(|error| (*error).clone())?;
-    let value: Value = response
-        .json()
+    let body = response
+        .bytes()
         .await
         .map_err(|error| R6Error::Decode(format!("Failed to decode profile response: {error}")))?;
-    let parsed = parse_profile_response(&value)?;
+    let parsed = parse_profile_response(&body)?;
     normalise_profile(
         platform,
         &parsed,

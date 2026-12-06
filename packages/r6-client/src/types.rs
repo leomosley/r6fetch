@@ -118,7 +118,7 @@ pub struct ProfileResponse {
     pub level: f64,
     pub hs: Option<f64>,
     pub leaderboard_position: Option<f64>,
-    pub max_rank_season: String,
+    pub max_rank_season: Option<String>,
     pub ranked_season_records: BTreeMap<String, SeasonRankRecord>,
     pub legend_season_records: BTreeMap<String, SeasonLegendsRecord>,
     pub season_mode_records: BTreeMap<String, BTreeMap<String, SeasonModeRecord>>,

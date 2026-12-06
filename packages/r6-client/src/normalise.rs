@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 
-use serde_json::{Map, Value};
-
+use crate::lenient::{Loose, Record};
 use crate::ranks::round_js;
 use crate::types::{
     LegendsInfo, OperatorStats, SeasonLegendsRecord, SeasonModeRecord, SeasonRankRecord,
+};
+use crate::wire::{
+    ConfigWire, LegendsRecordWire, ModeRecordWire, ModeRecordsWire, OperatorWire, ProfileWire,
+    RankRecordWire,
 };
 use crate::{Platform, PlayerProfile, ProfileResponse, R6Error, RankInfo, slug_to_rank_info};
 
@@ -14,185 +17,162 @@ pub struct ConfigResponse {
     pub ranked_bomb_mode: String,
 }
 
-fn object(value: &Value) -> Option<&Map<String, Value>> {
-    value.as_object()
+fn non_negative_number(value: Option<f64>) -> Option<f64> {
+    value.filter(|number| number.is_finite() && *number >= 0.0)
 }
 
-fn finite_number(value: Option<&Value>) -> Option<f64> {
-    value?.as_f64().filter(|number| number.is_finite())
-}
-
-fn non_negative_number(value: Option<&Value>) -> Option<f64> {
-    finite_number(value).filter(|number| *number >= 0.0)
-}
-
-fn non_negative_integer(value: Option<&Value>) -> Option<f64> {
+fn non_negative_integer(value: Option<f64>) -> Option<f64> {
     non_negative_number(value).filter(|number| number.fract() == 0.0)
 }
 
-fn positive_integer(value: Option<&Value>) -> Option<f64> {
+fn positive_integer(value: Option<f64>) -> Option<f64> {
     non_negative_integer(value).filter(|number| *number > 0.0)
 }
 
-fn required_nonblank<'a>(record: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
-    record
-        .get(key)?
-        .as_str()
-        .filter(|value| !value.trim().is_empty())
+fn non_empty(value: Loose<String>) -> Option<String> {
+    value.value().filter(|text| !text.is_empty())
 }
 
-pub fn parse_config_response(value: &Value) -> Result<ConfigResponse, R6Error> {
-    let slugs = object(value)
-        .and_then(|root| root.get("constants"))
-        .and_then(object)
-        .and_then(|constants| constants.get("slugs"))
-        .and_then(object)
-        .ok_or_else(|| R6Error::Decode("Config response is missing required slugs".into()))?;
-    let current_season = required_nonblank(slugs, "current_season")
-        .ok_or_else(|| R6Error::Decode("Config response is missing required slugs".into()))?;
-    let ranked_bomb_mode = required_nonblank(slugs, "ranked_bomb_mode")
-        .ok_or_else(|| R6Error::Decode("Config response is missing required slugs".into()))?;
+fn non_blank(value: &str) -> bool {
+    !value.trim().is_empty()
+}
+
+pub fn parse_config_response(body: &[u8]) -> Result<ConfigResponse, R6Error> {
+    let missing_slugs = || R6Error::Decode("Config response is missing required slugs".into());
+    let config: ConfigWire = serde_json::from_slice(body)
+        .map_err(|error| R6Error::Decode(format!("Failed to decode config response: {error}")))?;
+    let slugs = config.constants.slugs;
+    let current_season = slugs.current_season.value().filter(|slug| non_blank(slug));
+    let ranked_bomb_mode = slugs
+        .ranked_bomb_mode
+        .value()
+        .filter(|slug| non_blank(slug));
     Ok(ConfigResponse {
-        current_season: current_season.into(),
-        ranked_bomb_mode: ranked_bomb_mode.into(),
+        current_season: current_season.ok_or_else(missing_slugs)?,
+        ranked_bomb_mode: ranked_bomb_mode.ok_or_else(missing_slugs)?,
     })
 }
 
-fn parse_rank_record(value: &Value) -> Option<SeasonRankRecord> {
-    let record = object(value)?;
-    let _season = record
-        .get("season")?
-        .as_str()
-        .filter(|value| !value.is_empty())?;
-    let rank = record
-        .get("rank")?
-        .as_str()
-        .filter(|value| !value.is_empty())?;
-    let max_rank = record
-        .get("max_rank")?
-        .as_str()
-        .filter(|value| !value.is_empty())?;
+fn parse_rank_record(record: RankRecordWire) -> Option<SeasonRankRecord> {
+    non_empty(record.season)?;
     Some(SeasonRankRecord {
-        rank: rank.into(),
-        max_rank: max_rank.into(),
-        rank_points: non_negative_number(record.get("rank_points"))?,
-        max_rank_points: non_negative_number(record.get("max_rank_points"))?,
-        rank_position: positive_integer(record.get("rank_position")),
-        max_rank_position: positive_integer(record.get("max_rank_position")),
+        rank: non_empty(record.rank)?,
+        max_rank: non_empty(record.max_rank)?,
+        rank_points: non_negative_number(record.rank_points.value())?,
+        max_rank_points: non_negative_number(record.max_rank_points.value())?,
+        rank_position: positive_integer(record.rank_position.value()),
+        max_rank_position: positive_integer(record.max_rank_position.value()),
     })
 }
 
-fn parse_legends_info(record: &Map<String, Value>, peak: bool) -> Option<LegendsInfo> {
-    let (rank, points, position) = if peak {
-        ("max_rank", "max_rank_points", "max_position")
-    } else {
-        ("rank", "rank_points", "position")
-    };
-    if record.get(rank)?.as_str()? != "legend-division" {
+fn parse_legends_info(
+    rank: Option<&str>,
+    points: Loose<f64>,
+    position: Loose<f64>,
+) -> Option<LegendsInfo> {
+    if rank? != "legend-division" {
         return None;
     }
     Some(LegendsInfo {
-        mmr: non_negative_number(record.get(points))?,
-        position: positive_integer(record.get(position)),
+        mmr: non_negative_number(points.value())?,
+        position: positive_integer(position.value()),
     })
 }
 
-fn parse_legends_record(value: &Value) -> Option<SeasonLegendsRecord> {
-    let record = object(value)?;
-    required_nonblank(record, "season")?;
+fn parse_legends_record(record: LegendsRecordWire) -> Option<SeasonLegendsRecord> {
+    record.season.value().filter(|season| non_blank(season))?;
+    let rank = record.rank.value();
+    let max_rank = record.max_rank.value();
     Some(SeasonLegendsRecord {
-        current: parse_legends_info(record, false),
-        peak: parse_legends_info(record, true),
+        current: parse_legends_info(rank.as_deref(), record.rank_points, record.position),
+        peak: parse_legends_info(
+            max_rank.as_deref(),
+            record.max_rank_points,
+            record.max_position,
+        ),
     })
 }
 
-fn parse_mode_record(value: &Value) -> Option<SeasonModeRecord> {
-    let record = object(value)?;
-    record.get("season")?.as_str()?;
-    record.get("mode")?.as_str()?;
+fn parse_mode_record(record: ModeRecordWire) -> Option<SeasonModeRecord> {
+    record.season.value()?;
+    record.mode.value()?;
+    let count = |value: Loose<f64>| non_negative_integer(value.value()).unwrap_or(0.0);
     Some(SeasonModeRecord {
-        wins: non_negative_integer(record.get("wins")).unwrap_or(0.0),
-        losses: non_negative_integer(record.get("losses")).unwrap_or(0.0),
-        kills: non_negative_integer(record.get("kills")).unwrap_or(0.0),
-        deaths: non_negative_integer(record.get("deaths")).unwrap_or(0.0),
+        wins: count(record.wins),
+        losses: count(record.losses),
+        kills: count(record.kills),
+        deaths: count(record.deaths),
     })
 }
 
-fn parse_operators(value: Option<&Value>) -> Vec<OperatorStats> {
-    value
-        .and_then(Value::as_array)
+fn parse_mode_records(modes: ModeRecordsWire) -> BTreeMap<String, SeasonModeRecord> {
+    modes
+        .into_iter()
+        .filter_map(|(mode, record)| Some((mode, parse_mode_record(record.value()?)?)))
+        .collect()
+}
+
+fn parse_operators(operators: Loose<Vec<Record<OperatorWire>>>) -> Vec<OperatorStats> {
+    operators
+        .value()
         .into_iter()
         .flatten()
         .filter_map(|entry| {
-            let record = object(entry)?;
+            let record = entry.value()?;
             Some(OperatorStats {
-                operator: record.get("operator")?.as_str()?.into(),
-                rounds_played: non_negative_integer(record.get("rounds_played")).unwrap_or(0.0),
+                operator: record.operator.value()?,
+                rounds_played: non_negative_integer(record.rounds_played.value()).unwrap_or(0.0),
             })
         })
         .collect()
 }
 
-pub fn parse_profile_response(value: &Value) -> Result<ProfileResponse, R6Error> {
-    let record = object(value)
-        .ok_or_else(|| R6Error::Decode("Profile response is missing required fields".into()))?;
-    for key in ["id", "user_id", "username", "platform", "max_rank_season"] {
-        required_nonblank(record, key)
-            .ok_or_else(|| R6Error::Decode("Profile response is missing required fields".into()))?;
+pub fn parse_profile_response(body: &[u8]) -> Result<ProfileResponse, R6Error> {
+    let missing_fields = || R6Error::Decode("Profile response is missing required fields".into());
+    let profile: ProfileWire = serde_json::from_slice(body)
+        .map_err(|error| R6Error::Decode(format!("Failed to decode profile response: {error}")))?;
+    let required = [
+        &profile.id,
+        &profile.user_id,
+        &profile.username,
+        &profile.platform,
+    ];
+    if !required.iter().all(|value| non_blank(value)) {
+        return Err(missing_fields());
     }
-    let level = non_negative_integer(record.get("level"))
-        .ok_or_else(|| R6Error::Decode("Profile response is missing required fields".into()))?;
-    let rank_values = record
-        .get("ranked_season_records")
-        .and_then(object)
-        .ok_or_else(|| R6Error::Decode("Profile response is missing required fields".into()))?;
-    let mode_values = record
-        .get("season_mode_records")
-        .and_then(object)
-        .ok_or_else(|| R6Error::Decode("Profile response is missing required fields".into()))?;
-    let ranked_season_records = rank_values
-        .iter()
-        .filter_map(|(season, value)| {
-            parse_rank_record(value).map(|parsed| (season.clone(), parsed))
-        })
+    let level = non_negative_integer(Some(profile.level)).ok_or_else(missing_fields)?;
+    let ranked_season_records = profile
+        .ranked_season_records
+        .into_iter()
+        .filter_map(|(season, record)| Some((season, parse_rank_record(record.value()?)?)))
         .collect();
-    let mut season_mode_records = BTreeMap::new();
-    for (season, modes) in mode_values {
-        let Some(modes) = object(modes) else { continue };
-        let parsed = modes
-            .iter()
-            .filter_map(|(mode, value)| parse_mode_record(value).map(|entry| (mode.clone(), entry)))
-            .collect();
-        season_mode_records.insert(season.clone(), parsed);
-    }
-    let top = record.get("top_operators").and_then(object);
+    let season_mode_records = profile
+        .season_mode_records
+        .into_iter()
+        .filter_map(|(season, modes)| Some((season, parse_mode_records(modes.value()?))))
+        .collect();
+    let legend_season_records = profile
+        .legend_season_records
+        .value()
+        .into_iter()
+        .flatten()
+        .filter_map(|(season, record)| Some((season, parse_legends_record(record.value()?)?)))
+        .collect();
+    let top_operators = profile.top_operators.value().unwrap_or_default();
     Ok(ProfileResponse {
-        username: record
-            .get("username")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .into(),
+        username: profile.username,
         level,
-        hs: non_negative_number(record.get("hs")).filter(|number| *number <= 100.0),
-        leaderboard_position: positive_integer(record.get("leaderboard_position")),
-        max_rank_season: record
-            .get("max_rank_season")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .into(),
+        hs: non_negative_number(profile.hs.value()).filter(|number| *number <= 100.0),
+        leaderboard_position: positive_integer(profile.leaderboard_position.value()),
+        max_rank_season: profile
+            .max_rank_season
+            .value()
+            .filter(|season| non_blank(season)),
         ranked_season_records,
-        legend_season_records: record
-            .get("legend_season_records")
-            .and_then(object)
-            .into_iter()
-            .flatten()
-            .filter_map(|(season, value)| {
-                parse_legends_record(value).map(|parsed| (season.clone(), parsed))
-            })
-            .collect(),
+        legend_season_records,
         season_mode_records,
-        attackers: parse_operators(top.and_then(|value| value.get("attacker"))),
-        defenders: parse_operators(top.and_then(|value| value.get("defender"))),
+        attackers: parse_operators(top_operators.attacker),
+        defenders: parse_operators(top_operators.defender),
     })
 }
 
@@ -239,8 +219,9 @@ pub fn normalise_profile(
     let current_rank = rank(current_record, false)?;
     let peak_rank_season = rank(current_record, true)?;
     let peak_rank_all_time = match response
-        .ranked_season_records
-        .get(&response.max_rank_season)
+        .max_rank_season
+        .as_ref()
+        .and_then(|season| response.ranked_season_records.get(season))
     {
         Some(record) => rank(Some(record), true)?,
         None => peak_rank_season.clone(),
