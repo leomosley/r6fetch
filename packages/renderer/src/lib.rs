@@ -67,7 +67,6 @@ mod tests {
                 wins: 0.0,
                 losses: 0.0,
                 headshot_percent: None,
-                top_operator: None,
             }
         }
 

@@ -72,7 +72,6 @@ pub struct PlayerProfile {
     pub wins: f64,
     pub losses: f64,
     pub headshot_percent: Option<f64>,
-    pub top_operator: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -107,12 +106,6 @@ pub struct SeasonModeRecord {
 }
 
 #[derive(Clone, Debug)]
-pub struct OperatorStats {
-    pub operator: String,
-    pub rounds_played: f64,
-}
-
-#[derive(Clone, Debug)]
 pub struct ProfileResponse {
     pub username: String,
     pub level: f64,
@@ -122,8 +115,6 @@ pub struct ProfileResponse {
     pub ranked_season_records: BTreeMap<String, SeasonRankRecord>,
     pub legend_season_records: BTreeMap<String, SeasonLegendsRecord>,
     pub season_mode_records: BTreeMap<String, BTreeMap<String, SeasonModeRecord>>,
-    pub attackers: Vec<OperatorStats>,
-    pub defenders: Vec<OperatorStats>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

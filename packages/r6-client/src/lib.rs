@@ -68,8 +68,7 @@ mod tests {
                 "id": "id", "user_id": "user", "username": "Player", "platform": "pc",
                 "level": 10, "max_rank_season": "Y10S2",
                 "ranked_season_records": {}, "season_mode_records": {},
-                "hs": 101, "leaderboard_position": 0,
-                "top_operators": { "attacker": [{"operator": "sledge", "rounds_played": 5}] }
+                "hs": 101, "leaderboard_position": 0
             })
         }
 
@@ -83,12 +82,6 @@ mod tests {
         fn drops_non_positive_leaderboard_position() {
             let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
             assert_eq!(parsed.leaderboard_position, None);
-        }
-
-        #[test]
-        fn keeps_valid_attacker_operators() {
-            let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
-            assert_eq!(parsed.attackers.len(), 1);
         }
 
         #[test]
@@ -156,11 +149,7 @@ mod tests {
                 "season_mode_records": {"Y10S2": {"ranked": {
                     "season": "Y10S2", "mode": "ranked", "kills": 5, "deaths": 0,
                     "wins": 1, "losses": 1
-                }}},
-                "top_operators": {
-                    "attacker": [{"operator": "sledge", "rounds_played": 4}],
-                    "defender": [{"operator": "smoke", "rounds_played": 4}]
-                }
+                }}}
             });
             let parsed = parse_profile_response(&bytes(&value)).unwrap();
             normalise_profile(Platform::Pc, &parsed, "Y10S2", "ranked").unwrap()
@@ -179,14 +168,6 @@ mod tests {
         #[test]
         fn computes_win_rate_from_wins_and_losses() {
             assert_eq!(profile_with_zero_deaths().win_rate, 50.0);
-        }
-
-        #[test]
-        fn picks_most_played_operator_on_tie_by_order() {
-            assert_eq!(
-                profile_with_zero_deaths().top_operator.as_deref(),
-                Some("Sledge")
-            );
         }
     }
 }

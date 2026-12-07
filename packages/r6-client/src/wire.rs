@@ -40,8 +40,6 @@ pub(crate) struct ProfileWire {
     pub(crate) hs: Loose<f64>,
     #[serde(default)]
     pub(crate) leaderboard_position: Loose<f64>,
-    #[serde(default)]
-    pub(crate) top_operators: Record<TopOperatorsWire>,
 }
 
 #[derive(Default, Deserialize)]
@@ -77,18 +75,4 @@ pub(crate) struct ModeRecordWire {
     pub(crate) losses: Loose<f64>,
     pub(crate) kills: Loose<f64>,
     pub(crate) deaths: Loose<f64>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-pub(crate) struct TopOperatorsWire {
-    pub(crate) attacker: Loose<Vec<Record<OperatorWire>>>,
-    pub(crate) defender: Loose<Vec<Record<OperatorWire>>>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-pub(crate) struct OperatorWire {
-    pub(crate) operator: Loose<String>,
-    pub(crate) rounds_played: Loose<f64>,
 }
