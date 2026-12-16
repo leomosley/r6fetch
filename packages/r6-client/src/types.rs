@@ -41,6 +41,40 @@ impl Platform {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Queue {
+    Flex,
+    Solo,
+}
+
+impl Queue {
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "flex" => Some(Self::Flex),
+            "solo" | "duo" => Some(Self::Solo),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Flex => "flex",
+            Self::Solo => "solo",
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Flex => "Flex",
+            Self::Solo => "Solo/Duo",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RankInfo {
@@ -53,24 +87,73 @@ pub struct RankInfo {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PlayerProfile {
-    pub username: String,
-    pub platform: Platform,
-    pub level: f64,
-    pub current_rank: RankInfo,
-    pub peak_rank_season: RankInfo,
-    pub peak_rank_all_time: RankInfo,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub current_legends: Option<LegendsInfo>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub peak_legends: Option<LegendsInfo>,
+pub struct QueueRank {
+    pub queue: Queue,
+    pub rank: RankInfo,
     pub leaderboard_position: Option<f64>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum CurrentRanks {
+    Single(QueueRank),
+    Both { flex: QueueRank, solo: QueueRank },
+}
+
+impl CurrentRanks {
+    #[must_use]
+    pub fn emblem(&self) -> &RankInfo {
+        match self {
+            Self::Single(single) => &single.rank,
+            Self::Both { flex, .. } => &flex.rank,
+        }
+    }
+
+    #[must_use]
+    pub fn queues(&self) -> Vec<&QueueRank> {
+        match self {
+            Self::Single(single) => vec![single],
+            Self::Both { flex, solo } => vec![flex, solo],
+        }
+    }
+
+    #[must_use]
+    pub fn map(self, transform: impl Fn(QueueRank) -> QueueRank) -> Self {
+        match self {
+            Self::Single(single) => Self::Single(transform(single)),
+            Self::Both { flex, solo } => Self::Both {
+                flex: transform(flex),
+                solo: transform(solo),
+            },
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedStats {
     pub kd: f64,
     pub win_rate: f64,
     pub kills: f64,
     pub deaths: f64,
     pub wins: f64,
     pub losses: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerProfile {
+    pub username: String,
+    pub platform: Platform,
+    pub level: f64,
+    pub current_ranks: CurrentRanks,
+    pub peak_rank_season: RankInfo,
+    pub peak_rank_all_time: RankInfo,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_legends: Option<LegendsInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_legends: Option<LegendsInfo>,
+    pub stats: RankedStats,
     pub headshot_percent: Option<f64>,
     pub top_operator: Option<String>,
 }
@@ -112,14 +195,20 @@ pub struct OperatorStats {
     pub rounds_played: f64,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct QueueRecords {
+    pub leaderboard_position: Option<f64>,
+    pub max_rank_season: String,
+    pub seasons: BTreeMap<String, SeasonRankRecord>,
+}
+
 #[derive(Clone, Debug)]
 pub struct ProfileResponse {
     pub username: String,
     pub level: f64,
     pub hs: Option<f64>,
-    pub leaderboard_position: Option<f64>,
-    pub max_rank_season: String,
-    pub ranked_season_records: BTreeMap<String, SeasonRankRecord>,
+    pub flex: QueueRecords,
+    pub solo: QueueRecords,
     pub legend_season_records: BTreeMap<String, SeasonLegendsRecord>,
     pub season_mode_records: BTreeMap<String, BTreeMap<String, SeasonModeRecord>>,
     pub attackers: Vec<OperatorStats>,

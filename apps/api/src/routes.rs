@@ -1,4 +1,7 @@
-use r6_client::{Platform, PlayerProfile, R6Error, RankInfo, tier_to_rank_info};
+use r6_client::{
+    CurrentRanks, Platform, PlayerProfile, Queue, QueueRank, R6Error, RankInfo, RankedStats,
+    tier_to_rank_info,
+};
 use renderer::{render, sanitize_terminal_text};
 use worker::{Context, Env, Headers, Response, Result};
 
@@ -14,7 +17,7 @@ pub fn welcome(domain: &str) -> String {
     };
     let origin = format!("{protocol}://{domain}");
     format!(
-        "\n  r6fetch — Rainbow Six Siege stats in your terminal\n  ───────────────────────────────────────────────────\n\n  Usage:\n    curl {origin}/<platform>/<username>\n\n  Platforms:\n    pc    — Ubisoft Connect\n    ps    — PlayStation Network\n    xbox  — Xbox Live\n\n  Examples:\n    curl {origin}/pc/GamersClub\n    curl {origin}/ps/Pengu\n    curl {origin}/xbox/Beaulo\n\n  First time? Set up a default player:\n    curl -fsSL {origin}/setup | sh\n\n  Web: https://{domain}\n\n"
+        "\n  r6fetch — Rainbow Six Siege stats in your terminal\n  ───────────────────────────────────────────────────\n\n  Usage:\n    curl {origin}/<platform>/<username>\n    curl {origin}/<platform>/<username>/<queue>\n\n  Platforms:\n    pc    — Ubisoft Connect\n    ps    — PlayStation Network\n    xbox  — Xbox Live\n\n  Queues:\n    solo  — Ranked Solo/Duo (duo works too)\n    flex  — Ranked Flex\n    Leave it off to see both.\n\n  Examples:\n    curl {origin}/pc/GamersClub\n    curl {origin}/ps/Pengu/solo\n    curl {origin}/xbox/Beaulo/flex\n\n  First time? Set up a default player:\n    curl -fsSL {origin}/setup | sh\n\n  Web: https://{domain}\n\n"
     )
 }
 
@@ -63,7 +66,10 @@ fn valid_username(value: &str) -> bool {
 
 fn sanitize_profile(mut profile: PlayerProfile) -> PlayerProfile {
     profile.username = sanitize_terminal_text(&profile.username);
-    profile.current_rank.name = sanitize_terminal_text(&profile.current_rank.name);
+    profile.current_ranks = profile.current_ranks.map(|mut entry| {
+        entry.rank.name = sanitize_terminal_text(&entry.rank.name);
+        entry
+    });
     profile.peak_rank_season.name = sanitize_terminal_text(&profile.peak_rank_season.name);
     profile.peak_rank_all_time.name = sanitize_terminal_text(&profile.peak_rank_all_time.name);
     profile.top_operator = profile
@@ -75,6 +81,7 @@ fn sanitize_profile(mut profile: PlayerProfile) -> PlayerProfile {
 pub async fn stats_route(
     platform: Platform,
     username: &str,
+    queue: Option<Queue>,
     env: &Env,
     context: &Context,
 ) -> Result<Response> {
@@ -101,7 +108,12 @@ pub async fn stats_route(
             503,
         );
     };
-    let cache_key = format!("stats:v2:{}:{}", platform.as_str(), username.to_lowercase());
+    let cache_key = format!(
+        "stats:v3:{}:{}:{}",
+        platform.as_str(),
+        queue.map_or("all", Queue::as_str),
+        username.to_lowercase()
+    );
     if cache_enabled
         && let Ok(Some(value)) = env.kv("CACHE")?.get(&cache_key).text().await
         && !value.is_empty()
@@ -115,7 +127,7 @@ pub async fn stats_route(
             ],
         );
     }
-    let profile = match client::profile(platform, username, &api_key).await {
+    let profile = match client::profile(platform, username, queue, &api_key).await {
         Ok(profile) => profile,
         Err(R6Error::PlayerNotFound { .. }) => {
             return text_response(
@@ -226,13 +238,19 @@ pub fn test_route(rank: &str, tier: &str) -> Result<Response> {
     };
     let mut current = tier_to_rank_info(tier_index as f64, (4000 + tier_index * 50) as f64);
     current.champ_number = champ_number;
+    let leaderboard_position = (tier_index >= 31 || champ_number.is_some())
+        .then_some(champ_number.unwrap_or(1234.0).min(10_000.0));
     let mut peak = tier_to_rank_info(tier_index as f64, (4100 + tier_index * 50) as f64);
     peak.champ_number = champ_number;
     let profile = PlayerProfile {
         username: "TestPlayer".into(),
         platform: Platform::Pc,
         level: 250.0,
-        current_rank: current,
+        current_ranks: CurrentRanks::Single(QueueRank {
+            queue: Queue::Flex,
+            rank: current,
+            leaderboard_position,
+        }),
         peak_rank_season: peak,
         peak_rank_all_time: RankInfo {
             name: "Champion I".into(),
@@ -240,16 +258,16 @@ pub fn test_route(rank: &str, tier: &str) -> Result<Response> {
             rp: 5200.0,
             champ_number: Some(420.0),
         },
-        leaderboard_position: (tier_index >= 31 || champ_number.is_some())
-            .then_some(champ_number.unwrap_or(1234.0).min(10_000.0)),
         current_legends: None,
         peak_legends: None,
-        kd: 1.25,
-        win_rate: 52.0,
-        kills: 12345.0,
-        deaths: 9876.0,
-        wins: 500.0,
-        losses: 460.0,
+        stats: RankedStats {
+            kd: 1.25,
+            win_rate: 52.0,
+            kills: 12345.0,
+            deaths: 9876.0,
+            wins: 500.0,
+            losses: 460.0,
+        },
         headshot_percent: Some(48.5),
         top_operator: Some("Sledge".into()),
     };

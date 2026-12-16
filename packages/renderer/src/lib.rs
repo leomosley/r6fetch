@@ -8,7 +8,9 @@ pub use renderer::{build_stat_lines, render};
 
 #[cfg(test)]
 mod tests {
-    use r6_client::{Platform, PlayerProfile, tier_to_rank_info};
+    use r6_client::{
+        CurrentRanks, Platform, PlayerProfile, Queue, QueueRank, RankedStats, tier_to_rank_info,
+    };
 
     use super::*;
 
@@ -49,23 +51,25 @@ mod tests {
     mod render_contract {
         use super::*;
 
+        fn unranked(queue: Queue) -> QueueRank {
+            QueueRank {
+                queue,
+                rank: tier_to_rank_info(0.0, 0.0),
+                leaderboard_position: None,
+            }
+        }
+
         fn empty_profile() -> PlayerProfile {
             PlayerProfile {
                 username: "Player".into(),
                 platform: Platform::Pc,
                 level: 1.0,
-                current_rank: tier_to_rank_info(0.0, 0.0),
+                current_ranks: CurrentRanks::Single(unranked(Queue::Flex)),
                 peak_rank_season: tier_to_rank_info(0.0, 0.0),
                 peak_rank_all_time: tier_to_rank_info(0.0, 0.0),
                 current_legends: None,
                 peak_legends: None,
-                leaderboard_position: None,
-                kd: 0.0,
-                win_rate: 0.0,
-                kills: 0.0,
-                deaths: 0.0,
-                wins: 0.0,
-                losses: 0.0,
+                stats: RankedStats::default(),
                 headshot_percent: None,
                 top_operator: None,
             }
@@ -117,6 +121,18 @@ mod tests {
             assert_eq!(legends.len(), 1);
             assert!(legends[0].contains("Legends Peak     5,000 MMR"));
             assert!(!legends[0].contains('#'));
+        }
+
+        #[test]
+        fn combined_view_labels_each_queue_rank() {
+            let mut profile = empty_profile();
+            profile.current_ranks = CurrentRanks::Both {
+                flex: unranked(Queue::Flex),
+                solo: unranked(Queue::Solo),
+            };
+            let output = strip_ansi(&render(&profile));
+            assert!(output.contains("Flex             Unranked"));
+            assert!(output.contains("Solo/Duo         Unranked"));
         }
 
         #[test]

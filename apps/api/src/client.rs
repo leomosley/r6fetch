@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use futures::future::{Either, FutureExt, LocalBoxFuture, Shared, select};
 use r6_client::{
-    ConfigResponse, Platform, PlayerProfile, R6Error, normalise_profile, parse_config_response,
-    parse_profile_response,
+    ConfigResponse, Platform, PlayerProfile, Queue, R6Error, normalise_profile,
+    parse_config_response, parse_profile_response,
 };
 use serde_json::Value;
 use std::time::Duration;
@@ -140,6 +140,7 @@ fn encode_username(value: &str) -> Result<String, R6Error> {
 pub async fn profile(
     platform: Platform,
     username: &str,
+    queue: Option<Queue>,
     api_key: &str,
 ) -> Result<PlayerProfile, R6Error> {
     let config_future = config(api_key.into());
@@ -177,10 +178,5 @@ pub async fn profile(
         .await
         .map_err(|error| R6Error::Decode(format!("Failed to decode profile response: {error}")))?;
     let parsed = parse_profile_response(&value)?;
-    normalise_profile(
-        platform,
-        &parsed,
-        &config.current_season,
-        &config.ranked_bomb_mode,
-    )
+    normalise_profile(platform, &parsed, &config, queue)
 }

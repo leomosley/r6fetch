@@ -2,7 +2,7 @@ mod client;
 mod routes;
 mod setup;
 
-use r6_client::Platform;
+use r6_client::{Platform, Queue};
 use worker::{Context, Env, Request, Response, Result, event};
 
 fn local_domain(domain: &str) -> bool {
@@ -68,13 +68,30 @@ async fn route(request: Request, env: &Env, context: &Context) -> Result<Respons
         let (rank, tier) = (decode_component(segments[1]), decode_component(segments[2]));
         return routes::test_route(&rank, &tier);
     }
-    if segments.len() == 2 {
-        let platform_name = decode_component(segments[0]);
-        let Some(platform) = Platform::parse(&platform_name) else {
+    if let [platform_name, username, queue_name @ ..] = segments.as_slice()
+        && queue_name.len() <= 1
+    {
+        let Some(platform) = Platform::parse(&decode_component(platform_name)) else {
             return assets(request, env).await;
         };
-        let username = decode_component(segments[1]);
-        return routes::stats_route(platform, &username, env, context).await;
+        let username = decode_component(username);
+        let Some(queue_name) = queue_name
+            .first()
+            .filter(|name| !name.is_empty())
+            .map(|name| decode_component(name))
+        else {
+            return routes::stats_route(platform, &username, None, env, context).await;
+        };
+        let Some(queue) = Queue::parse(&queue_name.to_lowercase()) else {
+            return routes::text_response(
+                format!(
+                    "\n  Unknown queue: {}\n  Use solo, duo, or flex. Leave it off to see both.\n\n",
+                    renderer::sanitize_terminal_text(&queue_name)
+                ),
+                400,
+            );
+        };
+        return routes::stats_route(platform, &username, Some(queue), env, context).await;
     }
     if segments.len() == 1 {
         let platform_name = decode_component(segments[0]);

@@ -124,37 +124,42 @@ pub fn build_stat_lines(profile: &PlayerProfile) -> Vec<String> {
         Line::Separator,
         Line::Stat("Level", grouped_integer(profile.level)),
         Line::Separator,
+    ];
+    lines.extend(profile.current_ranks.queues().into_iter().map(|entry| {
         Line::Stat(
-            "Current Rank",
-            rank_text(&profile.current_rank, profile.leaderboard_position),
-        ),
+            entry.queue.label(),
+            rank_text(&entry.rank, entry.leaderboard_position),
+        )
+    }));
+    lines.extend([
         Line::Stat("Season Peak", rank_text(&profile.peak_rank_season, None)),
         Line::Stat(
             "All-Time Peak",
             rank_text(&profile.peak_rank_all_time, None),
         ),
-    ];
+    ]);
     if let Some(legends) = &profile.current_legends {
         lines.push(Line::Stat("Legends", legends_text(legends)));
     }
     if let Some(legends) = &profile.peak_legends {
         lines.push(Line::Stat("Legends Peak", legends_text(legends)));
     }
+    let stats = &profile.stats;
     lines.extend([
         Line::Separator,
-        Line::Stat("K/D", fixed_js(safe(profile.kd), 2)),
+        Line::Stat("K/D", fixed_js(safe(stats.kd), 2)),
         Line::Stat(
             "Win Rate",
-            format!("{}%", fixed_js(safe(profile.win_rate).min(100.0), 0)),
+            format!("{}%", fixed_js(safe(stats.win_rate).min(100.0), 0)),
         ),
-        Line::Stat("Kills", grouped_integer(profile.kills)),
-        Line::Stat("Deaths", grouped_integer(profile.deaths)),
+        Line::Stat("Kills", grouped_integer(stats.kills)),
+        Line::Stat("Deaths", grouped_integer(stats.deaths)),
         Line::Stat(
             "Wins / Losses",
             format!(
                 "{} / {}",
-                grouped_integer(profile.wins),
-                grouped_integer(profile.losses)
+                grouped_integer(stats.wins),
+                grouped_integer(stats.losses)
             ),
         ),
     ]);
@@ -191,7 +196,8 @@ pub fn build_stat_lines(profile: &PlayerProfile) -> Vec<String> {
 
 #[must_use]
 pub fn render(profile: &PlayerProfile) -> String {
-    let art = get_rank_art(profile.current_rank.tier, profile.current_rank.champ_number);
+    let emblem = profile.current_ranks.emblem();
+    let art = get_rank_art(emblem.tier, emblem.champ_number);
     let stats = build_stat_lines(profile);
     let height = art.len().max(stats.len());
     let rows: Vec<String> = (0..height)
