@@ -16,7 +16,7 @@ fn config(season: &str) -> ConfigResponse {
 }
 
 fn normalise(value: &Value) -> PlayerProfile {
-    let response = parse_profile_response(value).unwrap();
+    let response = parse_profile_response(value.to_string().as_bytes()).unwrap();
     normalise_profile(Platform::Pc, &response, &config("split-fire"), None).unwrap()
 }
 
@@ -83,7 +83,7 @@ fn selects_highest_peak_mmr_with_its_own_position() {
 
 #[test]
 fn does_not_treat_a_previous_season_as_current() {
-    let response = parse_profile_response(&spoit()).unwrap();
+    let response = parse_profile_response(spoit().to_string().as_bytes()).unwrap();
     let profile = normalise_profile(Platform::Pc, &response, &config("next-season"), None).unwrap();
     assert_eq!(
         (

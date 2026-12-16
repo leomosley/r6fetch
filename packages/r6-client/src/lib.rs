@@ -1,6 +1,8 @@
+mod lenient;
 mod normalise;
 mod ranks;
 mod types;
+mod wire;
 
 pub use normalise::{
     ConfigResponse, normalise_profile, parse_config_response, parse_profile_response,
@@ -13,9 +15,13 @@ pub use types::{
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
+
+    fn bytes(value: &Value) -> Vec<u8> {
+        value.to_string().into_bytes()
+    }
 
     mod tier_to_rank_info {
         use super::*;
@@ -72,25 +78,71 @@ mod tests {
 
         #[test]
         fn drops_out_of_range_headshot_percent() {
-            let parsed = parse_profile_response(&minimal_profile()).unwrap();
+            let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
             assert_eq!(parsed.hs, None);
         }
 
         #[test]
         fn drops_non_positive_leaderboard_position() {
-            let parsed = parse_profile_response(&minimal_profile()).unwrap();
+            let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
             assert_eq!(parsed.flex.leaderboard_position, None);
         }
 
         #[test]
         fn keeps_valid_attacker_operators() {
-            let parsed = parse_profile_response(&minimal_profile()).unwrap();
+            let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
             assert_eq!(parsed.attackers.len(), 1);
         }
 
         #[test]
         fn rejects_empty_object() {
-            assert!(parse_profile_response(&json!({})).is_err());
+            assert!(parse_profile_response(&bytes(&json!({}))).is_err());
+        }
+
+        #[test]
+        fn accepts_profile_without_ranked_history() {
+            let mut value = minimal_profile();
+            value["max_rank_season"] = Value::Null;
+            let parsed = parse_profile_response(&bytes(&value)).unwrap();
+            assert_eq!(parsed.flex.max_rank_season, None);
+        }
+
+        #[test]
+        fn skips_malformed_mode_records_without_failing() {
+            let mut value = minimal_profile();
+            value["season_mode_records"] = json!({"Y10S1": [], "Y10S2": {"ranked": 7}});
+            let parsed = parse_profile_response(&bytes(&value)).unwrap();
+            assert_eq!(
+                parsed.season_mode_records.keys().collect::<Vec<_>>(),
+                ["Y10S2"]
+            );
+        }
+    }
+
+    mod parse_config_response {
+        use super::*;
+
+        fn config(slugs: Value) -> Value {
+            json!({"constants": {"slugs": slugs}, "maps": {}})
+        }
+
+        #[test]
+        fn reads_current_season_and_ranked_modes_with_solo_fallback() {
+            let value = config(json!({"current_season": "Y10S2", "ranked_bomb_mode": "ranked"}));
+            assert_eq!(
+                parse_config_response(&bytes(&value)),
+                Ok(ConfigResponse {
+                    current_season: "Y10S2".into(),
+                    ranked_bomb_mode: "ranked".into(),
+                    ranked_solo_bomb_mode: "ranked-solo-bomb".into(),
+                })
+            );
+        }
+
+        #[test]
+        fn rejects_blank_or_mistyped_slugs() {
+            let value = config(json!({"current_season": " ", "ranked_bomb_mode": 1}));
+            assert!(parse_config_response(&bytes(&value)).is_err());
         }
     }
 
@@ -114,7 +166,7 @@ mod tests {
                     "defender": [{"operator": "smoke", "rounds_played": 4}]
                 }
             });
-            let parsed = parse_profile_response(&value).unwrap();
+            let parsed = parse_profile_response(&bytes(&value)).unwrap();
             let config = ConfigResponse {
                 current_season: "Y10S2".into(),
                 ranked_bomb_mode: "ranked".into(),

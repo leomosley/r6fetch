@@ -198,7 +198,7 @@ pub struct OperatorStats {
 #[derive(Clone, Debug, Default)]
 pub struct QueueRecords {
     pub leaderboard_position: Option<f64>,
-    pub max_rank_season: String,
+    pub max_rank_season: Option<String>,
     pub seasons: BTreeMap<String, SeasonRankRecord>,
 }
 

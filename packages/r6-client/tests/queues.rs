@@ -35,7 +35,7 @@ fn normalise(value: &Value, queue: Option<Queue>) -> PlayerProfile {
         ranked_bomb_mode: "ranked-bomb".into(),
         ranked_solo_bomb_mode: "ranked-solo-bomb".into(),
     };
-    let response = parse_profile_response(value).unwrap();
+    let response = parse_profile_response(value.to_string().as_bytes()).unwrap();
     normalise_profile(Platform::Pc, &response, &config, queue).unwrap()
 }
 
