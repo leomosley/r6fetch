@@ -61,6 +61,9 @@ const DOMAIN = import.meta.env.PUBLIC_DOMAIN ?? "r6fetch.cc";
 
           <pre
             class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/<span class="param">&lt;platform&gt;</span>/<span class="param">&lt;username&gt;</span></code></pre>
+
+          <pre
+            class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/<span class="param">&lt;platform&gt;</span>/<span class="param">&lt;username&gt;</span>/<span class="param">&lt;queue&gt;</span></code></pre>
         </section>
 
         <section class="section">
@@ -73,16 +76,29 @@ const DOMAIN = import.meta.env.PUBLIC_DOMAIN ?? "r6fetch.cc";
         </section>
 
         <section class="section">
+          <h2 class="section-title">queues</h2>
+          <ul class="list">
+            <li>(none) — Solo/Duo and Flex together</li>
+            <li>
+              <code class="inline-code">solo</code> — Ranked Solo/Duo (<code class="inline-code"
+                >duo</code
+              > works too)
+            </li>
+            <li><code class="inline-code">flex</code> — Ranked Flex</li>
+          </ul>
+        </section>
+
+        <section class="section">
           <h2 class="section-title">examples</h2>
 
           <pre
             class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/pc/mosly</code></pre>
 
           <pre
-            class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/pc/welis</code></pre>
+            class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/pc/welis/solo</code></pre>
 
           <pre
-            class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/pc/Gaveni.M80</code></pre>
+            class="code-block"><code><span class="prompt">$</span> curl {DOMAIN}/pc/Gaveni.M80/flex</code></pre>
         </section>
 
         <section class="section">
@@ -91,7 +107,7 @@ const DOMAIN = import.meta.env.PUBLIC_DOMAIN ?? "r6fetch.cc";
           <ul class="list">
             <li>Rank art for current season</li>
             <li>Player name and level</li>
-            <li>Current rank and RP</li>
+            <li>Solo/Duo and Flex ranks with RP</li>
             <li>Win/Loss stats</li>
             <li>K/D ratio</li>
           </ul>

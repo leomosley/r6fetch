@@ -8,7 +8,10 @@ pub use normalise::{
     ConfigResponse, normalise_profile, parse_config_response, parse_profile_response,
 };
 pub use ranks::{RANK_NAMES, rank_name_to_tier, round_js, slug_to_rank_info, tier_to_rank_info};
-pub use types::{LegendsInfo, Platform, PlayerProfile, ProfileResponse, R6Error, RankInfo};
+pub use types::{
+    CurrentRanks, LegendsInfo, Platform, PlayerProfile, ProfileResponse, Queue, QueueRank, R6Error,
+    RankInfo, RankedStats,
+};
 
 #[cfg(test)]
 mod tests {
@@ -82,7 +85,7 @@ mod tests {
         #[test]
         fn drops_non_positive_leaderboard_position() {
             let parsed = parse_profile_response(&bytes(&minimal_profile())).unwrap();
-            assert_eq!(parsed.leaderboard_position, None);
+            assert_eq!(parsed.flex.leaderboard_position, None);
         }
 
         #[test]
@@ -101,7 +104,7 @@ mod tests {
             let mut value = minimal_profile();
             value["max_rank_season"] = Value::Null;
             let parsed = parse_profile_response(&bytes(&value)).unwrap();
-            assert_eq!(parsed.max_rank_season, None);
+            assert_eq!(parsed.flex.max_rank_season, None);
         }
 
         #[test]
@@ -124,13 +127,14 @@ mod tests {
         }
 
         #[test]
-        fn reads_current_season_and_ranked_mode() {
+        fn reads_current_season_and_ranked_modes_with_solo_fallback() {
             let value = config(json!({"current_season": "Y10S2", "ranked_bomb_mode": "ranked"}));
             assert_eq!(
                 parse_config_response(&bytes(&value)),
                 Ok(ConfigResponse {
                     current_season: "Y10S2".into(),
                     ranked_bomb_mode: "ranked".into(),
+                    ranked_solo_bomb_mode: "ranked-solo-bomb".into(),
                 })
             );
         }
@@ -163,22 +167,27 @@ mod tests {
                 }
             });
             let parsed = parse_profile_response(&bytes(&value)).unwrap();
-            normalise_profile(Platform::Pc, &parsed, "Y10S2", "ranked").unwrap()
+            let config = ConfigResponse {
+                current_season: "Y10S2".into(),
+                ranked_bomb_mode: "ranked".into(),
+                ranked_solo_bomb_mode: "ranked-solo".into(),
+            };
+            normalise_profile(Platform::Pc, &parsed, &config, Some(Queue::Flex)).unwrap()
         }
 
         #[test]
         fn treats_zero_deaths_as_one_for_kd() {
-            assert_eq!(profile_with_zero_deaths().kd, 5.0);
+            assert_eq!(profile_with_zero_deaths().stats.kd, 5.0);
         }
 
         #[test]
         fn preserves_zero_deaths_in_output() {
-            assert_eq!(profile_with_zero_deaths().deaths, 0.0);
+            assert_eq!(profile_with_zero_deaths().stats.deaths, 0.0);
         }
 
         #[test]
         fn computes_win_rate_from_wins_and_losses() {
-            assert_eq!(profile_with_zero_deaths().win_rate, 50.0);
+            assert_eq!(profile_with_zero_deaths().stats.win_rate, 50.0);
         }
 
         #[test]

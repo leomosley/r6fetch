@@ -19,9 +19,11 @@ pub(crate) struct ConfigConstantsWire {
 pub(crate) struct ConfigSlugsWire {
     pub(crate) current_season: Loose<String>,
     pub(crate) ranked_bomb_mode: Loose<String>,
+    pub(crate) ranked_solo_bomb_mode: Loose<String>,
 }
 
 pub(crate) type ModeRecordsWire = BTreeMap<String, Record<ModeRecordWire>>;
+pub(crate) type RankRecordsWire = BTreeMap<String, Record<RankRecordWire>>;
 
 #[derive(Deserialize)]
 pub(crate) struct ProfileWire {
@@ -30,16 +32,22 @@ pub(crate) struct ProfileWire {
     pub(crate) username: String,
     pub(crate) platform: String,
     pub(crate) level: f64,
-    pub(crate) ranked_season_records: BTreeMap<String, Record<RankRecordWire>>,
+    pub(crate) ranked_season_records: RankRecordsWire,
+    #[serde(default)]
+    pub(crate) ranked_solo_season_records: Record<RankRecordsWire>,
     pub(crate) season_mode_records: BTreeMap<String, Record<ModeRecordsWire>>,
     #[serde(default)]
     pub(crate) legend_season_records: Record<BTreeMap<String, Record<LegendsRecordWire>>>,
     #[serde(default)]
     pub(crate) max_rank_season: Loose<String>,
     #[serde(default)]
+    pub(crate) ranked_solo_max_rank_season: Loose<String>,
+    #[serde(default)]
     pub(crate) hs: Loose<f64>,
     #[serde(default)]
     pub(crate) leaderboard_position: Loose<f64>,
+    #[serde(default)]
+    pub(crate) ranked_solo_leaderboard_position: Loose<f64>,
     #[serde(default)]
     pub(crate) top_operators: Record<TopOperatorsWire>,
 }

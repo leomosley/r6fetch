@@ -29,8 +29,22 @@ if [ -z "$username" ]; then
   printf "\n  Error: username cannot be empty\n\n" && exit 1
 fi
 
+printf "  Queue (all / solo / flex) [all]: "
+if [ -t 0 ]; then
+  read -r queue
+else
+  read -r queue </dev/tty
+fi
+queue="$(printf '%s' "$queue" | tr '[:upper:]' '[:lower:]')"
+
+case "$queue" in
+  "") queue="all" ;;
+  all|solo|duo|flex) ;;
+  *) printf "\n  Error: queue must be all, solo, duo, or flex\n\n" && exit 1 ;;
+esac
+
 mkdir -p "$CONFIG_DIR"
-printf "PLATFORM=%s\nUSERNAME=%s\n" "$platform" "$username" > "$CONFIG_FILE"
+printf "PLATFORM=%s\nUSERNAME=%s\nQUEUE=%s\n" "$platform" "$username" "$queue" > "$CONFIG_FILE"
 
 SHELL_RC="$HOME/.bashrc"
 SHELL_NAME="$(basename "$SHELL" 2>/dev/null || echo bash)"
@@ -55,10 +69,23 @@ cat >> "$SHELL_RC" << 'SHELLFUNC'
 r6fetch() {
   _platform="${1:-$(grep '^PLATFORM=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)}"
   _username="${2:-$(grep '^USERNAME=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)}"
+  _queue="$3"
+  if [ -z "$1" ]; then
+    _queue="$(grep '^QUEUE=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)"
+  fi
+  _queue="$(printf '%s' "$_queue" | tr '[:upper:]' '[:lower:]')"
   if [ -z "$_platform" ] || [ -z "$_username" ]; then
     printf "r6fetch: no default configured. Run: curl -fsSL __R6FETCH_ORIGIN__/setup | sh\n"
     return 1
   fi
+  case "$_queue" in
+    ""|all) _queue_path="" ;;
+    solo|duo|flex) _queue_path="/$_queue" ;;
+    *)
+      printf "r6fetch: queue must be all, solo, duo, or flex\n"
+      return 1
+      ;;
+  esac
   _encoded_username=""
   _remaining_username="$_username"
   LC_ALL=C
@@ -70,11 +97,11 @@ r6fetch() {
     esac
     _remaining_username="${_remaining_username#?}"
   done
-  curl "__R6FETCH_ORIGIN__/$_platform/$_encoded_username"
+  curl "__R6FETCH_ORIGIN__/$_platform/$_encoded_username$_queue_path"
 }
 # END r6fetch
 SHELLFUNC
 
 printf "\n  Done! Config saved to %s\n" "$CONFIG_FILE"
 printf "  Run: source %s\n" "$SHELL_RC"
-printf "  Then: r6fetch\n\n"
+printf "  Then: r6fetch  (or: r6fetch <platform> <username> [all|solo|flex])\n\n"

@@ -1,13 +1,23 @@
-use r6_client::{LegendsInfo, Platform, PlayerProfile, normalise_profile, parse_profile_response};
+use r6_client::{
+    ConfigResponse, LegendsInfo, Platform, PlayerProfile, normalise_profile, parse_profile_response,
+};
 use serde_json::{Value, json};
 
 fn spoit() -> Value {
     serde_json::from_str(include_str!("fixtures/spoit-legends.json")).unwrap()
 }
 
+fn config(season: &str) -> ConfigResponse {
+    ConfigResponse {
+        current_season: season.into(),
+        ranked_bomb_mode: "ranked-bomb".into(),
+        ranked_solo_bomb_mode: "ranked-solo-bomb".into(),
+    }
+}
+
 fn normalise(value: &Value) -> PlayerProfile {
     let response = parse_profile_response(value.to_string().as_bytes()).unwrap();
-    normalise_profile(Platform::Pc, &response, "split-fire", "ranked-bomb").unwrap()
+    normalise_profile(Platform::Pc, &response, &config("split-fire"), None).unwrap()
 }
 
 #[test]
@@ -74,7 +84,7 @@ fn selects_highest_peak_mmr_with_its_own_position() {
 #[test]
 fn does_not_treat_a_previous_season_as_current() {
     let response = parse_profile_response(spoit().to_string().as_bytes()).unwrap();
-    let profile = normalise_profile(Platform::Pc, &response, "next-season", "ranked-bomb").unwrap();
+    let profile = normalise_profile(Platform::Pc, &response, &config("next-season"), None).unwrap();
     assert_eq!(
         (
             profile.current_legends,
