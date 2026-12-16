@@ -35,6 +35,7 @@ if [ -t 0 ]; then
 else
   read -r queue </dev/tty
 fi
+queue="$(printf '%s' "$queue" | tr '[:upper:]' '[:lower:]')"
 
 case "$queue" in
   "") queue="all" ;;
@@ -68,7 +69,11 @@ cat >> "$SHELL_RC" << 'SHELLFUNC'
 r6fetch() {
   _platform="${1:-$(grep '^PLATFORM=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)}"
   _username="${2:-$(grep '^USERNAME=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)}"
-  _queue="${3:-$(grep '^QUEUE=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)}"
+  _queue="$3"
+  if [ -z "$1" ]; then
+    _queue="$(grep '^QUEUE=' "$HOME/.config/r6fetch/config" 2>/dev/null | cut -d= -f2-)"
+  fi
+  _queue="$(printf '%s' "$_queue" | tr '[:upper:]' '[:lower:]')"
   if [ -z "$_platform" ] || [ -z "$_username" ]; then
     printf "r6fetch: no default configured. Run: curl -fsSL __R6FETCH_ORIGIN__/setup | sh\n"
     return 1

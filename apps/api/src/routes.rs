@@ -132,7 +132,7 @@ pub async fn stats_route(
         Err(R6Error::PlayerNotFound { .. }) => {
             return text_response(
                 format!(
-                    "\n  Player not found: {username} on {}\n\n  Check the username and platform are correct.\n  Usage: curl {}/<platform>/<username>\n\n",
+                    "\n  Player not found: {username} on {}\n\n  Check the username and platform are correct.\n  Usage: curl {}/<platform>/<username>[/<queue>]\n\n",
                     platform.as_str(),
                     env.var("DOMAIN")?
                 ),

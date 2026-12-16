@@ -75,14 +75,14 @@ async fn route(request: Request, env: &Env, context: &Context) -> Result<Respons
             return assets(request, env).await;
         };
         let username = decode_component(username);
-        let Some(queue_name) = queue_name
+        let queue_name = queue_name
             .first()
-            .filter(|name| !name.is_empty())
-            .map(|name| decode_component(name))
-        else {
+            .map(|name| decode_component(name).to_lowercase())
+            .unwrap_or_default();
+        if matches!(queue_name.as_str(), "" | "all") {
             return routes::stats_route(platform, &username, None, env, context).await;
-        };
-        let Some(queue) = Queue::parse(&queue_name.to_lowercase()) else {
+        }
+        let Some(queue) = Queue::parse(&queue_name) else {
             return routes::text_response(
                 format!(
                     "\n  Unknown queue: {}\n  Use solo, duo, or flex. Leave it off to see both.\n\n",

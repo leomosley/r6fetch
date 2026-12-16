@@ -51,15 +51,17 @@ Add-Content $PROFILE @'
 function r6fetch {
   param([string]$Platform, [string]$Username, [string]$Queue)
   $cfg = "$env:USERPROFILE\.config\r6fetch\config"
+  $playerFromConfig = -not $Platform
   if (-not $Platform -and (Test-Path $cfg)) {
     $Platform = (Get-Content $cfg | Where-Object { $_ -match '^PLATFORM=' }) -replace '^PLATFORM=', ''
   }
   if (-not $Username -and (Test-Path $cfg)) {
     $Username = (Get-Content $cfg | Where-Object { $_ -match '^USERNAME=' }) -replace '^USERNAME=', ''
   }
-  if (-not $Queue -and (Test-Path $cfg)) {
+  if ($playerFromConfig -and (Test-Path $cfg)) {
     $Queue = (Get-Content $cfg | Where-Object { $_ -match '^QUEUE=' }) -replace '^QUEUE=', ''
   }
+  $Queue = "$Queue".ToLower()
   if (-not $Platform -or -not $Username) {
     Write-Host "r6fetch: no default configured. Run: iex (irm __R6FETCH_ORIGIN__/setup)"
     return
