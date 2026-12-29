@@ -3,3 +3,5 @@
 
 STATS_CC_API_KEY=your-stats-cc-api-key
 DOMAIN=localhost:8787
+CF_ANALYTICS_TOKEN=your-read-only-cloudflare-analytics-token
+CF_ZONE_ID=your-cloudflare-zone-id

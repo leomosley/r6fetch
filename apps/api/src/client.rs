@@ -57,7 +57,7 @@ fn status_text(status: u16) -> &'static str {
     }
 }
 
-async fn timed_fetch(request: Request) -> Result<worker::Response, worker::Error> {
+pub async fn timed_fetch(request: Request) -> Result<worker::Response, worker::Error> {
     let controller = AbortController::default();
     let signal = controller.signal();
     let fetch =

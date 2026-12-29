@@ -1,0 +1,89 @@
+---
+import { RANK_ART_MAP } from "../rank-art-data";
+import { parseAnsi } from "../terminal/ansi";
+
+const TIERS = [5, 10, 15, 20, 25, 30, 35, 40] as const;
+const COPIES_PER_ROW = 3;
+
+function toArtHtml(lines: readonly string[]): string {
+  return lines
+    .flatMap(parseAnsi)
+    .flatMap(({ text, style }) =>
+      Array.from(text, (character) =>
+        style.color === null
+          ? "<span></span>"
+          : `<span style="color:${style.color}">${character}</span>`
+      )
+    )
+    .join("");
+}
+
+const ranks = TIERS.map((tier) => toArtHtml(RANK_ART_MAP[tier] ?? []));
+const repeatRow = (row: readonly string[]) =>
+  Array.from({ length: COPIES_PER_ROW }, () => row).flat();
+const rows = [
+  { direction: "left", ranks: repeatRow(ranks) },
+  { direction: "right", ranks: repeatRow(ranks.toReversed()) },
+  { direction: "left", ranks: repeatRow(ranks) },
+] as const;
+---
+
+<div class="marquee" aria-hidden="true">
+  {
+    rows.map((row) => (
+      <div class="track" data-direction={row.direction}>
+        {row.ranks.map((art) => (
+          <div class="art" set:html={art} />
+        ))}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .marquee {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  .track {
+    display: flex;
+    width: max-content;
+    animation: slide 90s linear infinite;
+  }
+
+  .track[data-direction="right"] {
+    animation-direction: reverse;
+  }
+
+  .art {
+    display: grid;
+    grid-template-columns: repeat(36, 1ch);
+    grid-auto-rows: 1.2em;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .art > :global(span) {
+    overflow: hidden;
+    text-align: center;
+  }
+
+  @keyframes slide {
+    to {
+      transform: translateX(-33.3333%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track {
+      animation: none;
+    }
+  }
+</style>

@@ -5,7 +5,7 @@ use r6_client::{
 use renderer::{render, sanitize_terminal_text};
 use worker::{Context, Env, Headers, Response, Result};
 
-use crate::client;
+use crate::{analytics, client};
 
 const DEFAULT_TTL: u64 = 300;
 
@@ -35,6 +35,26 @@ fn text_with_headers(body: String, status: u16, headers: &[(&str, String)]) -> R
 
 pub fn text_response(body: impl Into<String>, status: u16) -> Result<Response> {
     text_with_headers(body.into(), status, &[])
+}
+
+pub async fn people_route(env: &Env) -> Result<Response> {
+    match analytics::people_rounded_up(env).await {
+        Ok(people) => text_with_headers(
+            people.to_string(),
+            200,
+            &[(
+                "Cache-Control",
+                format!("public, max-age={}", analytics::PEOPLE_TTL_SECONDS),
+            )],
+        ),
+        Err(error) => {
+            worker::console_error!("failed to load people count: {error}");
+            text_response(
+                "\n  The people count is temporarily unavailable.\n  Try again in a moment.\n\n",
+                503,
+            )
+        }
+    }
 }
 
 fn cache_config(env: &Env) -> Option<(bool, u64)> {

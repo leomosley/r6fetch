@@ -20,6 +20,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: bun run test:ts
 
   rust:
     runs-on: ubuntu-latest

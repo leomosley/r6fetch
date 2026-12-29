@@ -1,0 +1,35 @@
+<p id="usage"></p>
+
+<script>
+  const COUNT = /^\d+$/;
+
+  async function loadUsage(): Promise<string> {
+    try {
+      const response = await fetch("/people");
+      const body = (await response.text()).trim();
+      if (!response.ok || !COUNT.test(body)) {
+        return "";
+      }
+      return `${Number(body).toLocaleString("en")}+ people have used r6fetch`;
+    } catch {
+      return "";
+    }
+  }
+
+  const usage = document.querySelector("#usage");
+
+  if (usage !== null) {
+    usage.textContent = await loadUsage();
+  }
+</script>
+
+<style>
+  p {
+    min-height: 1.5em;
+    padding: 0 0.75em;
+    background: var(--bg);
+    color: var(--text-dim);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+</style>

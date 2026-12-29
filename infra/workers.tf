@@ -17,6 +17,20 @@ resource "cloudflare_worker_secret" "stats_cc_api_key" {
   secret_text = var.stats_cc_api_key
 }
 
+resource "cloudflare_worker_secret" "cf_analytics_token" {
+  account_id  = var.cloudflare_account_id
+  script_name = "r6fetch-api"
+  name        = "CF_ANALYTICS_TOKEN"
+  secret_text = var.cloudflare_analytics_token
+}
+
+resource "cloudflare_worker_secret" "cf_zone_id" {
+  account_id  = var.cloudflare_account_id
+  script_name = "r6fetch-api"
+  name        = "CF_ZONE_ID"
+  secret_text = var.cloudflare_zone_id
+}
+
 # Custom domain route: <domain> → r6fetch-api worker
 resource "cloudflare_worker_domain" "r6" {
   account_id = var.cloudflare_account_id
