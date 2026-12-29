@@ -36,10 +36,21 @@ const { domain } = Astro.props;
 
 <style>
   .terminal {
-    container-type: inline-size;
+    --padding-block: 1.25rem;
+    --padding-inline: 1.5rem;
+    --line-height: 1.3em;
+    --hint-height: calc(2 * var(--line-height));
+    --output-lines: 17;
+    --output-size: min(1em, calc((100vw - 2rem - 2 * var(--padding-inline)) * 0.0192));
+    --output-height: calc((var(--output-lines) * 1.2 + 2.6) * var(--output-size));
+    --prompt-height: calc(2 * var(--line-height));
     width: min(100%, 52rem);
-    height: min(34rem, 70dvh);
-    padding: 1.25rem 1.5rem;
+    height: calc(
+      var(--hint-height) + var(--output-height) + var(--prompt-height) + 2 * var(--padding-block) +
+        2px
+    );
+    max-height: calc(100dvh - 9rem);
+    padding: var(--padding-block) var(--padding-inline);
     overflow-y: auto;
     background: var(--terminal);
     border: 1px solid var(--line);
@@ -103,7 +114,7 @@ const { domain } = Astro.props;
     margin: 1.3em 0;
     overflow-x: auto;
     font: inherit;
-    font-size: min(1em, 1.92cqi);
+    font-size: var(--output-size);
     line-height: 1.2;
   }
 
@@ -116,6 +127,10 @@ const { domain } = Astro.props;
   }
 
   @media (pointer: coarse) {
+    .terminal {
+      --hint-height: 0px;
+    }
+
     #terminal-hint {
       display: none;
     }
@@ -123,7 +138,8 @@ const { domain } = Astro.props;
 
   @media (max-width: 40rem) {
     .terminal {
-      padding: 1rem;
+      --padding-block: 1rem;
+      --padding-inline: 1rem;
       font-size: 1rem;
     }
 
