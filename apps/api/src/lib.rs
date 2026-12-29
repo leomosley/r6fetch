@@ -1,3 +1,4 @@
+mod analytics;
 mod client;
 mod routes;
 mod setup;
@@ -56,6 +57,9 @@ async fn route(request: Request, env: &Env, context: &Context) -> Result<Respons
         } else {
             assets(request, env).await
         };
+    }
+    if path == "/people" {
+        return routes::people_route(env).await;
     }
     if path == "/setup" {
         return setup::route(&request, &domain);

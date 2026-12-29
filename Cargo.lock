@@ -423,6 +423,8 @@ dependencies = [
  "futures",
  "r6-client",
  "renderer",
+ "serde",
+ "serde_json",
  "worker",
 ]
 

@@ -1,0 +1,150 @@
+---
+type Props = { domain: string };
+
+const { domain } = Astro.props;
+---
+
+<section class="terminal" id="terminal" aria-label="r6fetch terminal">
+  <p class="hint" id="terminal-hint">
+    Tab completes pc, ps and xbox. Up and down go through your history.
+  </p>
+  <div class="transcript" id="transcript" role="log" aria-live="polite"></div>
+  <form class="line" id="prompt" autocomplete="off">
+    <span class="sign" aria-hidden="true">$</span>
+    <label for="command" id="prefix">curl {domain}/</label>
+    <input
+      id="command"
+      type="text"
+      placeholder="pc/username"
+      aria-describedby="terminal-hint"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
+      enterkeyhint="go"
+    />
+  </form>
+  <noscript>
+    <p class="hint">This prompt needs JavaScript. The same command works in your own terminal.</p>
+  </noscript>
+</section>
+
+<script>
+  import { mountTerminal } from "../terminal/mount";
+
+  mountTerminal();
+</script>
+
+<style>
+  .terminal {
+    --padding-block: 1.25rem;
+    --padding-inline: 1.5rem;
+    --line-height: 1.3em;
+    --hint-height: calc(2 * var(--line-height));
+    --output-lines: 17;
+    --output-size: min(1em, calc((100vw - 2rem - 2 * var(--padding-inline)) * 0.0192));
+    --output-height: calc((var(--output-lines) * 1.2 + 2.6) * var(--output-size));
+    --prompt-height: calc(2 * var(--line-height));
+    width: min(100%, 52rem);
+    height: calc(
+      var(--hint-height) + var(--output-height) + var(--prompt-height) + 2 * var(--padding-block) +
+        2px
+    );
+    max-height: calc(100dvh - 9rem);
+    padding: var(--padding-block) var(--padding-inline);
+    overflow-y: auto;
+    background: var(--terminal);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    cursor: text;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .terminal:focus-within {
+    border-color: var(--line-active);
+  }
+
+  .hint {
+    margin-bottom: 1.3em;
+    color: var(--text-dim);
+  }
+
+  .line {
+    display: flex;
+    white-space: pre;
+  }
+
+  .sign {
+    margin-right: 1ch;
+    color: var(--accent);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    caret-color: var(--accent);
+  }
+
+  input::placeholder {
+    color: var(--text-dim);
+    opacity: 1;
+  }
+
+  .line[aria-busy="true"] {
+    opacity: 0;
+  }
+
+  .transcript :global(.command) {
+    overflow-wrap: anywhere;
+  }
+
+  .transcript :global(.sign) {
+    color: var(--accent);
+  }
+
+  .transcript :global(.output) {
+    margin: 1.3em 0;
+    overflow-x: auto;
+    font: inherit;
+    font-size: var(--output-size);
+    line-height: 1.2;
+  }
+
+  .transcript :global(.cell) {
+    display: inline-block;
+    width: 1ch;
+    height: 1.2em;
+    overflow: hidden;
+    vertical-align: top;
+  }
+
+  @media (pointer: coarse) {
+    .terminal {
+      --hint-height: 0px;
+    }
+
+    #terminal-hint {
+      display: none;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .terminal {
+      --padding-block: 1rem;
+      --padding-inline: 1rem;
+      font-size: 1rem;
+    }
+
+    .hint {
+      font-size: 0.875rem;
+    }
+  }
+</style>

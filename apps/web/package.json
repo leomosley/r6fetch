@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "typecheck": "astro check"
+    "typecheck": "astro check",
+    "test": "bun test"
   },
   "dependencies": {
     "astro": "^6.4.6"

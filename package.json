@@ -9,6 +9,7 @@
     "typecheck": "bun run typecheck:ts && bun run typecheck:rust",
     "typecheck:ts": "turbo run typecheck",
     "typecheck:rust": "cargo check -p r6-client -p renderer && cargo check -p r6-api --target wasm32-unknown-unknown",
+    "test:ts": "bun run --filter @r6fetch/web test",
     "test:rust": "cargo test -p r6-client -p renderer",
     "lint": "turbo run lint",
     "dev": "turbo run dev",
